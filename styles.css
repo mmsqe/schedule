@@ -187,12 +187,19 @@
             opacity: 0.8;
         }
 
+        .event-note {
+            font-size: 0.72rem;
+            font-weight: 600;
+            margin-top: 4px;
+        }
+
         .event-block.small .event-location {
             display: none;
         }
 
         .event-block.tiny .event-time,
-        .event-block.tiny .event-location {
+        .event-block.tiny .event-location,
+        .event-block.tiny .event-note {
             display: none;
         }
 
@@ -696,7 +703,8 @@
             }
 
             .event-location,
-            .event-time {
+            .event-time,
+            .event-note {
                 font-size: 0.65rem;
             }
 

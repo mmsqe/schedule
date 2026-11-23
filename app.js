@@ -919,6 +919,7 @@
                 const dated = event.startDate || event.endDate || event.periodCount > 1;
                 const rangeLabel = 'Active ' + (event.startDate || '…') + ' to ' + (event.endDate || '…')
                     + (event.periodCount > 1 ? ` · time range ${event.periodIndex + 1} of ${event.periodCount}` : '');
+                const tooltip = [dated ? rangeLabel : '', event.note || ''].filter(Boolean).join('\n');
 
                 return `
                     <div class="event-block ${sizeClass}"
@@ -926,7 +927,7 @@
                          data-day="${day}"
                          data-date="${date ? toYMD(date) : ''}"
                          data-period="${event.periodIndex}"
-                         title="${dated ? rangeLabel : ''}"
+                         title="${escapeHtml(tooltip)}"
                          style="top: ${top}px; height: ${height}px;
                                 background: ${bgColor};
                                 border-left-color: ${event.color};
@@ -934,6 +935,7 @@
                         <div class="event-title">${dated ? '📅 ' : ''}${event.title}</div>
                         ${event.location ? `<div class="event-location">${event.location}</div>` : ''}
                         <div class="event-time">${formatTime(event.start)} - ${formatTime(event.end)}</div>
+                        ${event.note ? `<div class="event-note">${escapeHtml(event.note)}</div>` : ''}
                     </div>
                 `;
             }).join('');
@@ -968,7 +970,7 @@
 
                 let eventsHtml = dayEvents.slice(0, maxShow).map(ev => `
                     <div class="month-event" data-id="${ev.id}" data-day="${dayKey}"
-                         title="${formatTime(ev.start)} - ${formatTime(ev.end)} ${ev.title}"
+                         title="${formatTime(ev.start)} - ${formatTime(ev.end)} ${ev.title}${ev.note ? ' · ' + escapeHtml(ev.note) : ''}"
                          style="background: ${hexToRgba(ev.color, isDarkTheme() ? 0.24 : 0.18)};
                                 border-left-color: ${ev.color};
                                 color: ${isDarkTheme() ? lightenColor(ev.color, 0.6) : darkenColor(ev.color, 0.3)};">
@@ -1035,6 +1037,12 @@
         function timeToMinutes(time) {
             const [hours, minutes] = time.split(':').map(Number);
             return hours * 60 + minutes;
+        }
+
+        // Notes are free text going into innerHTML and attributes.
+        function escapeHtml(text) {
+            return String(text).replace(/[&<>"']/g, c =>
+                ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
         }
 
         function formatTime(time) {
@@ -1107,12 +1115,14 @@
             if (event) {
                 $('eventTitle').value = event.title;
                 $('eventLocation').value = event.location || '';
+                $('eventNote').value = event.note || '';
                 $('eventDay').value = day;
                 state.editingPeriods = eventPeriods(event);
                 selectColor(event.color);
             } else {
                 $('eventTitle').value = '';
                 $('eventLocation').value = '';
+                $('eventNote').value = '';
                 $('eventDay').value = day || state.currentDay;
 
                 let start = '09:00', end = '10:00';
@@ -1230,6 +1240,8 @@
                 endDate: base.endDate || ''
             };
             if (extra.length) event.periods = extra;
+            const note = $('eventNote').value.trim();
+            if (note) event.note = note;
             // Only attach excludeDates when there are some, so unaffected events
             // stay clean (and Firebase doesn't carry empty arrays).
             const skipped = (state.editingExcludeDates || []).slice().sort();
@@ -1304,6 +1316,7 @@
 
             $('eventTitle').value = state.copiedEvent.title;
             $('eventLocation').value = state.copiedEvent.location || '';
+            $('eventNote').value = state.copiedEvent.note || '';
             state.editingPeriods = eventPeriods(state.copiedEvent);
             renderPeriodsUI();
             selectColor(state.copiedEvent.color);
@@ -1918,11 +1931,11 @@
 
             switch (format) {
                 case 'csv':
-                    content = 'Day,Start,End,Title,Location,From Date,Until Date\n';
+                    content = 'Day,Start,End,Title,Location,From Date,Until Date,Note\n';
                     // One row per range: a time that changes part-way through the
                     // term exports as two dated rows.
                     content += allEvents.flatMap(e => eventPeriods(e).map(p =>
-                        `${e.day},${p.start},${p.end},"${e.title}","${e.location || ''}",${p.startDate || ''},${p.endDate || ''}`
+                        `${e.day},${p.start},${p.end},"${e.title}","${e.location || ''}",${p.startDate || ''},${p.endDate || ''},"${(e.note || '').replace(/"/g, '""')}"`
                     )).join('\n');
                     filename += '.csv';
                     mimeType = 'text/csv';
@@ -1939,7 +1952,7 @@
                         if (dayEvents.length > 0) {
                             const dayIndex = days.indexOf(day);
                             content += `## ${dayNames[dayIndex]}\n\n`;
-                            content += '| Time | Event | Location | Dates |\n|------|-------|----------|-------|\n';
+                            content += '| Time | Event | Location | Dates | Note |\n|------|-------|----------|-------|------|\n';
                             dayEvents.forEach(e => {
                                 eventPeriods(e).forEach(p => {
                                     let range = (p.startDate || p.endDate)
@@ -1948,7 +1961,7 @@
                                     if (e.excludeDates && e.excludeDates.length) {
                                         range += ` (skips ${e.excludeDates.join(', ')})`;
                                     }
-                                    content += `| ${formatTime(p.start)} - ${formatTime(p.end)} | ${e.title} | ${e.location || '-'} | ${range} |\n`;
+                                    content += `| ${formatTime(p.start)} - ${formatTime(p.end)} | ${e.title} | ${e.location || '-'} | ${range} | ${e.note || '-'} |\n`;
                                 });
                             });
                             content += '\n';
